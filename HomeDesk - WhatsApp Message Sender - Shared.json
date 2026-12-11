@@ -1,0 +1,165 @@
+[
+    {
+        "name":  "HomeDesk - WhatsApp Message Sender - Shared",
+        "active":  false,
+        "nodes":  [
+                      {
+                          "parameters":  {
+                                             "workflowInputs":  {
+                                                                    "values":  [
+                                                                                   {
+                                                                                       "name":  "to"
+                                                                                   },
+                                                                                   {
+                                                                                       "name":  "text"
+                                                                                   }
+                                                                               ]
+                                                                }
+                                         },
+                          "id":  "4c6ea256-3546-4557-bd2d-ad8b98b66b63",
+                          "name":  "Called by Another Workflow",
+                          "type":  "n8n-nodes-base.executeWorkflowTrigger",
+                          "typeVersion":  1.3,
+                          "position":  [
+                                           -608,
+                                           -64
+                                       ]
+                      },
+                      {
+                          "parameters":  {
+                                             "mode":  "raw",
+                                             "jsonOutput":  "={\n  \"to\": {{ JSON.stringify($json.to) }},\n  \"text\": {{ JSON.stringify($json.text) }},\n  \"meta_phone_number_id\": \"REPLACE_WITH_META_PHONE_NUMBER_ID\",\n  \"graph_api_version\": \"v25.0\"\n}",
+                                             "options":  {
+
+                                                         }
+                                         },
+                          "id":  "e43093e8-2313-4f47-8c02-b2e595a6f717",
+                          "name":  "Configuration",
+                          "type":  "n8n-nodes-base.set",
+                          "typeVersion":  3.5,
+                          "position":  [
+                                           -160,
+                                           -64
+                                       ]
+                      },
+                      {
+                          "parameters":  {
+                                             "method":  "POST",
+                                             "url":  "=https://graph.facebook.com/{{ $json.graph_api_version }}/{{ $json.meta_phone_number_id }}/messages",
+                                             "authentication":  "genericCredentialType",
+                                             "genericAuthType":  "httpHeaderAuth",
+                                             "sendBody":  true,
+                                             "specifyBody":  "json",
+                                             "jsonBody":  "={{ { messaging_product: \u0027whatsapp\u0027, recipient_type: \u0027individual\u0027, to: $json.to.replace(\u0027+\u0027,\u0027\u0027), type: \u0027text\u0027, text: { preview_url: false, body: $json.text } } }}",
+                                             "options":  {
+                                                             "response":  {
+                                                                              "response":  {
+                                                                                               "responseFormat":  "json"
+                                                                                           }
+                                                                          },
+                                                             "timeout":  15000
+                                                         }
+                                         },
+                          "id":  "54eef83c-5591-4416-83f1-29f561786a6e",
+                          "name":  "Send via Meta Cloud API",
+                          "type":  "n8n-nodes-base.httpRequest",
+                          "typeVersion":  4.5,
+                          "position":  [
+                                           288,
+                                           -64
+                                       ]
+                      },
+                      {
+                          "parameters":  {
+                                             "mode":  "runOnceForEachItem",
+                                             "jsCode":  "const to = String($json.to || \u0027\u0027).trim(); const text = String($json.text || \u0027\u0027).trim();\nif (!/^\\+[1-9]\\d{7,14}$/.test(to)) throw new Error(\u0027Invalid WhatsApp recipient: expected E.164 format\u0027);\nif (!text || text.length \u003e 4096) throw new Error(\u0027WhatsApp text must contain 1 to 4096 characters\u0027);\nreturn { json: { ...$json, to, text } };"
+                                         },
+                          "id":  "validate-send-input",
+                          "name":  "Validate WhatsApp Input",
+                          "type":  "n8n-nodes-base.code",
+                          "typeVersion":  2,
+                          "position":  [
+                                           -384,
+                                           -64
+                                       ]
+                      },
+                      {
+                          "parameters":  {
+                                             "mode":  "runOnceForEachItem",
+                                             "jsCode":  "const phoneId = String($json.meta_phone_number_id || \u0027\u0027).trim();\nconst apiVersion = String($json.graph_api_version || \u0027\u0027).trim();\nif (!/^[0-9]{6,30}$/.test(phoneId) || /REPLACE_WITH/i.test(phoneId)) throw new Error(\u0027Meta phone-number ID is not configured\u0027);\nif (!/^v[0-9]+[.][0-9]+$/.test(apiVersion) || /REPLACE_WITH/i.test(apiVersion)) throw new Error(\u0027Meta Graph API version is not configured\u0027);\nreturn { json: $json };"
+                                         },
+                          "id":  "validate-meta-runtime-config",
+                          "name":  "Validate Meta Runtime Configuration",
+                          "type":  "n8n-nodes-base.code",
+                          "typeVersion":  2,
+                          "position":  [
+                                           64,
+                                           -64
+                                       ]
+                      }
+                  ],
+        "connections":  {
+                            "Called by Another Workflow":  {
+                                                               "main":  [
+                                                                            [
+                                                                                {
+                                                                                    "node":  "Validate WhatsApp Input",
+                                                                                    "type":  "main",
+                                                                                    "index":  0
+                                                                                }
+                                                                            ]
+                                                                        ]
+                                                           },
+                            "Validate WhatsApp Input":  {
+                                                            "main":  [
+                                                                         [
+                                                                             {
+                                                                                 "node":  "Configuration",
+                                                                                 "type":  "main",
+                                                                                 "index":  0
+                                                                             }
+                                                                         ]
+                                                                     ]
+                                                        },
+                            "Configuration":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Validate Meta Runtime Configuration",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                            "Validate Meta Runtime Configuration":  {
+                                                                        "main":  [
+                                                                                     [
+                                                                                         {
+                                                                                             "node":  "Send via Meta Cloud API",
+                                                                                             "type":  "main",
+                                                                                             "index":  0
+                                                                                         }
+                                                                                     ]
+                                                                                 ]
+                                                                    }
+                        },
+        "settings":  {
+                         "saveDataErrorExecution":  "all",
+                         "saveDataSuccessExecution":  "none",
+                         "timezone":  "Europe/Berlin",
+                         "executionOrder":  "v1",
+                         "binaryMode":  "separate",
+                         "timeSavedMode":  "fixed",
+                         "callerPolicy":  "workflowsFromSameOwner",
+                         "availableInMCP":  false
+                     },
+        "staticData":  null,
+        "pinData":  {
+
+                    },
+        "tags":  [
+
+                 ]
+    }
+]
